@@ -40,4 +40,5 @@ to open pull requests whose branches belong to this repository.
 The workflow reacts when the label is added; pushing another commit while the
 label remains on the pull request does not publish a new preview. To publish the
 new pull request head or retry a failed publication, remove `publish-preview`
-and apply it again.
+and apply it again. GitHub skips the workflow when the pull request has merge
+conflicts. Resolve the conflicts before reapplying the label.
