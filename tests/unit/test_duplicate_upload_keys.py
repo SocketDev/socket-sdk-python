@@ -2,12 +2,15 @@
 
 from collections import UserDict
 from io import BytesIO
+from tempfile import SpooledTemporaryFile
 from unittest.mock import Mock, patch
 
 import pytest
 from requests import Request
 from urllib3.fields import RequestField
 
+from socketdev.dependencies import Dependencies
+from socketdev.diffscans import DiffScans
 from socketdev.fullscans import FullScans, FullScanParams
 from socketdev.uploadmanifests import UploadManifests
 from socketdev.utils import Utils
@@ -38,6 +41,13 @@ def test_lazy_utility_rejects_collisions_before_creating_loaders(paths, options,
             Utils.load_files_for_sending_lazy(paths, **options)
     assert_collision(error, key, paths)
     loader.assert_not_called()
+
+
+def test_lazy_utility_rejects_collisions_before_changing_descriptor_limit():
+    with patch("socketdev.utils._fd_manager") as manager:
+        with pytest.raises(ValueError, match="Duplicate upload key"):
+            Utils.load_files_for_sending_lazy(["package.json"] * 2, max_open_files=1)
+    manager.set_max_open_files.assert_not_called()
 
 
 @pytest.mark.parametrize("paths,options,key", COLLISIONS)
@@ -107,6 +117,22 @@ def test_lazy_utility_skips_directories(tmp_path):
     assert Utils.load_files_for_sending_lazy([directory, directory]) == []
 
 
+@pytest.mark.parametrize("endpoint", ["dependencies", "diffscans"])
+def test_other_lazy_endpoints_preserve_repeated_fields(endpoint, tmp_path):
+    path = tmp_path / "package.json"
+    path.write_bytes(b"{}")
+    files = [str(path)] * 2
+    api = Mock()
+    api.do_request.return_value.status_code = 200
+    if endpoint == "dependencies":
+        Dependencies(api).post(files, {}, base_path=str(tmp_path))
+    else:
+        DiffScans(api).create_from_repo("org", "repo", files, use_lazy_loading=True, base_path=str(tmp_path))
+    forwarded = api.do_request.call_args.kwargs["files"]
+    body = Request("POST", "https://example.test", files=forwarded).prepare().body
+    assert body.count(b'name="package.json";') == 2
+
+
 def test_prepared_fullscan_rejects_duplicate_keys():
     api = Mock()
     files = [("package.json", (path, BytesIO(b"{}"))) for path in ("/a/package.json", "/b/package.json")]
@@ -115,6 +141,32 @@ def test_prepared_fullscan_rejects_duplicate_keys():
     assert_collision(error, "package.json", ["/a/package.json", "/b/package.json"])
     assert all(value[1].tell() == 0 for _, value in files)
     api.do_request.assert_not_called()
+
+
+def test_prepared_fullscan_reports_explicit_filenames_for_spooled_parts():
+    api = Mock()
+    paths = ["/a/package.json", "/b/package.json"]
+    with SpooledTemporaryFile() as first, SpooledTemporaryFile() as second:
+        files = [("package.json", (paths[0], first)), ("package.json", (paths[1], second))]
+        with pytest.raises(ValueError) as error:
+            FullScans(api).post(files, FullScanParams(repo="repo", org_slug="org"))
+    assert_collision(error, "package.json", paths)
+    api.do_request.assert_not_called()
+
+
+def test_prepared_fullscan_uses_explicit_filename_without_accessing_stream_name():
+    class Stream(BytesIO):
+        @property
+        def name(self):
+            raise RuntimeError("Stream name is unavailable")
+
+    api = Mock()
+    api.do_request.return_value.status_code = 201
+    files = [("package.json", ("package.json", Stream(b"{}")))]
+    FullScans(api).post(files, FullScanParams(repo="repo", org_slug="org"))
+    forwarded = api.do_request.call_args.kwargs["files"]
+    body = Request("POST", "https://example.test", files=forwarded).prepare().body
+    assert b'name="package.json"; filename="package.json"' in body
 
 
 @pytest.mark.parametrize("mapping", [True, False])

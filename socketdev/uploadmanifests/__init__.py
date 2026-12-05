@@ -50,7 +50,8 @@ class UploadManifests:
         else:
             # Fallback to basic file loading if needed
             loaded_files = []
-            key_sources = Utils.prepare_upload_keys(valid_files, workspace, base_path, base_paths)
+            key_sources = Utils.calculate_upload_keys(valid_files, workspace, base_path, base_paths)
+            Utils.validate_upload_keys(key_sources)
             for key, file_path in key_sources:
                 with open(file_path, 'rb') as f:
                     loaded_files.append((key, (key, f.read())))

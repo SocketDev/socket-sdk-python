@@ -99,7 +99,9 @@ class DiffScans:
         
         # Use lazy loading if requested
         if use_lazy_loading:
-            prepared_files = Utils.load_files_for_sending_lazy(files, workspace, max_open_files, base_path, base_paths)
+            prepared_files = Utils.load_files_for_sending_lazy(
+                files, workspace, max_open_files, base_path, base_paths, reject_duplicate_keys=False
+            )
         else:
             prepared_files = files
         

@@ -856,7 +856,7 @@ class FullScans:
         Create a new full scan by uploading manifest files.
         
         Args:
-            files: List of file paths to upload for scanning
+            files: Multipart entries for Requests, or file paths when using lazy loading
             params: FullScanParams object containing scan configuration
             use_types: Whether to return typed response objects (default: False)
             use_lazy_loading: Whether to use lazy file loading to prevent "too many open files" 
@@ -905,24 +905,23 @@ class FullScans:
         if use_lazy_loading:
             prepared_files = Utils.load_files_for_sending_lazy(files, workspace, max_open_files, base_path, base_paths)
         else:
-            # This mode accepts requests-style multipart entries already prepared by callers.
             is_mapping = hasattr(files, "items")
             entries = list(files.items()) if is_mapping else list(files or [])
             key_sources = []
             for key, value in entries:
                 if isinstance(value, (tuple, list)):
                     filename, content = value[:2]
-                    source = getattr(content, "name", filename)
+                    source = filename if filename is not None else key
                 else:
                     content = value
-                    source = getattr(content, "name", key)
+                    source = getattr(content, "name", None) or key
                 # Requests omits parts with no content and decodes byte field names as UTF-8.
                 if content is None:
                     continue
                 normalized_key = key.decode("utf-8") if isinstance(key, bytes) else key
                 key_sources.append((normalized_key, source))
             Utils.validate_upload_keys(key_sources)
-            # Validation must not consume a one-shot iterable before Requests encodes it.
+            # Forward the collected entries for one-shot iterables.
             prepared_files = files if files is None or is_mapping or isinstance(files, (list, tuple)) else entries
 
         response = self.api.do_request(path=path, method="POST", files=prepared_files)

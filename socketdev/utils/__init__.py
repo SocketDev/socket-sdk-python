@@ -255,11 +255,9 @@ class Utils:
 
     @staticmethod
     def _calculate_normalized_upload_key(file_path, workspace, base_path, base_paths):
-        # Calculate the key name for the form data
         key = file_path
         path_stripped = False
 
-        # If base_paths is provided, try to strip one of the paths from the file path
         if base_paths:
             for bp in base_paths:
                 normalized_base_path = bp.rstrip("/") + "/" if not bp.endswith("/") else bp
@@ -286,10 +284,9 @@ class Utils:
                     key = key.lstrip("/")
                     path_stripped = True
 
-        # If workspace is provided and no base paths matched, fall back to workspace logic
+        # Use the workspace when no base path matched.
         if not path_stripped and workspace and file_path.startswith(workspace):
             key = file_path[len(workspace):]
-            # Remove all leading slashes (for absolute paths)
             while key.startswith("/"):
                 key = key[1:]
             path_stripped = True
@@ -299,7 +296,6 @@ class Utils:
             key = key[2:]
         while key.startswith("../"):
             key = key[3:]
-        # Remove any remaining leading slashes (for absolute paths)
         while key.startswith("/"):
             key = key[1:]
 
@@ -319,7 +315,7 @@ class Utils:
         for key, source in key_sources:
             if key is None:
                 continue
-            # Use the installed encoder's escaping rules; the result is name="<key>".
+            # Extract the escaped value from the encoder's name="<key>" parameter.
             wire_key = formatter("name", key)[6:-1]
             if wire_key in seen:
                 raise ValueError(
@@ -328,18 +324,24 @@ class Utils:
             seen[wire_key] = source
 
     @staticmethod
-    def prepare_upload_keys(files: List[str], workspace: Optional[str] = None, base_path: Optional[str] = None, base_paths: Optional[List[str]] = None) -> List[Tuple[str, str]]:
-        """Compute and validate all keys before reading any file contents."""
+    def calculate_upload_keys(files: List[str], workspace: Optional[str] = None, base_path: Optional[str] = None, base_paths: Optional[List[str]] = None) -> List[Tuple[str, str]]:
+        """Pair each multipart field name with its original source path."""
         workspace, base_path, base_paths = Utils._normalize_upload_options(workspace, base_path, base_paths)
-        key_sources = [
+        return [
             (Utils._calculate_normalized_upload_key(path.replace("\\", "/"), workspace, base_path, base_paths), path)
             for path in files
         ]
-        Utils.validate_upload_keys(key_sources)
-        return key_sources
 
     @staticmethod
-    def load_files_for_sending_lazy(files: List[str], workspace: Optional[str] = None, max_open_files: int = 100, base_path: Optional[str] = None, base_paths: Optional[List[str]] = None) -> List[Tuple[str, Tuple[str, LazyFileLoader]]]:
+    def load_files_for_sending_lazy(
+        files: List[str],
+        workspace: Optional[str] = None,
+        max_open_files: int = 100,
+        base_path: Optional[str] = None,
+        base_paths: Optional[List[str]] = None,
+        *,
+        reject_duplicate_keys: bool = True,
+    ) -> List[Tuple[str, Tuple[str, LazyFileLoader]]]:
         """
         Prepares files for sending to the Socket API using lazy loading.
         
@@ -354,21 +356,24 @@ class Utils:
             max_open_files: Maximum number of files to keep open simultaneously (default: 100)
             base_path: Optional base path to strip from key names for cleaner file organization
             base_paths: Optional list of base paths to strip from key names (takes precedence over base_path)
+            reject_duplicate_keys: Whether to reject repeated multipart field names
 
         Returns:
             List of tuples formatted for requests multipart upload:
             [(field_name, (filename, lazy_file_object)), ...]
 
         Raises:
-            ValueError: If two source paths produce the same upload key.
+            ValueError: If duplicate-key rejection is enabled and two paths produce the same key.
         """
-        # Configure the file descriptor manager with the specified limit
+        upload_files = [path for path in files if not os.path.isdir(path.replace("\\", "/"))]
+        key_sources = Utils.calculate_upload_keys(upload_files, workspace, base_path, base_paths)
+        if reject_duplicate_keys:
+            Utils.validate_upload_keys(key_sources)
+
+        # Changing the shared limit can close files belonging to other uploads.
         _fd_manager.set_max_open_files(max_open_files)
         
         send_files = []
-        # Directories do not produce multipart parts, so exclude them before validating keys.
-        upload_files = [path for path in files if not os.path.isdir(path.replace("\\", "/"))]
-        key_sources = Utils.prepare_upload_keys(upload_files, workspace, base_path, base_paths)
         for key, source_path in key_sources:
             file_path = source_path.replace("\\", "/")
 
