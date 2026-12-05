@@ -2,7 +2,7 @@
 
 ## Development setup
 
-Use Python 3.9 or newer. Create and activate a virtual environment, then
+Use Python 3.11 or newer. Create and activate a virtual environment, then
 install the package with its development and test dependencies:
 
 ```bash

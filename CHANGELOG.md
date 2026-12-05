@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.7.0
+
+### Changed: Python 3.11 or newer is required
+
+- `socketdev` now requires Python 3.11 or newer. Python 3.10 reached end of
+  life in October 2026. Installs on Python 3.10 keep resolving to 3.6.x.
+- The development lockfile moves `filelock` to 4.3.3, which needs Python 3.11.
+  `filelock` comes in only through the `dev` extra, so installs of `socketdev`
+  are unaffected.
+
 ## 3.6.4
 
 ### Fixed: every advisory on a package is kept
