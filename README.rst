@@ -5,7 +5,8 @@ socketdev
 Supported Python versions
 -------------------------
 
-This SDK supports Python 3.10 and newer.
+This SDK requires Python 3.11 or newer. On Python 3.10, pin
+``socketdev<3.7``.
 
 Purpose
 -------
