@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.6.5
+
+### Changed
+
+- Full-scan parameter normalization uses debug logging instead of stdout.
+
+### Fixed
+
+- Repository updates correctly serialize keyword arguments into the request body.
+- Report uploads close files opened from paths after the request, including on
+  failure. Streams supplied by callers remain open.
+- Lazy-file validation remains active under `python -O`.
+
 ## 3.6.4
 
 ### Fixed: every advisory on a package is kept
