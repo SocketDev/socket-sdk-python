@@ -46,7 +46,7 @@ core-metadata-version = "2.4"
 # modern, faster linter and language server. install with `pip install -e ".[dev]"`
 [project.optional-dependencies]
 dev = [
-    "ruff==0.17.4",
+    "ruff==0.17.6",
     "pre-commit==4.6.2",
     "hatch>=1.18.1",
     "hatchling>=1.27.0",
@@ -108,7 +108,7 @@ select = [
     "C901",    # McCabe cyclomatic complexity
     "PLR0913", # too many arguments in a function definition
 
-    # --- Bug classes that matter for a CLI shipped to other people -------
+    # --- Correctness checks --------------------------------------------
     "ASYNC",   # blocking calls inside async functions
     "B",       # bugbear: loop-variable capture, missing `raise ... from`
     "C4",      # comprehension misuse
@@ -131,7 +131,7 @@ select = [
     "T10",     # leftover breakpoint()/pdb.set_trace() reaching a release
     "T20",     # stray print(): stdout is a contract for a CLI, not a debug log
     "TID",     # relative imports
-    "UP",      # pyupgrade: the floor is Python 3.11
+    "UP",      # pyupgrade follows requires-python
     "YTT",     # incorrect sys.version comparisons
 
     # Individually selected because their siblings are style opinions
