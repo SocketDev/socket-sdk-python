@@ -363,6 +363,49 @@ class TestDedupe(unittest.TestCase):
         self.assertEqual(alerts[0]["action"], "warn")
         self.assertEqual(alerts[0]["releases"], ["wheel", "sdist"])
 
+    @staticmethod
+    def _sightings(*after_ignore_actions, action="error"):
+        alerts = []
+        for after_ignore in after_ignore_actions:
+            alert = {"key": "key-malware", "type": "malware", "severity": "critical",
+                     "category": "supplyChainRisk", "action": action, "props": {}}
+            if after_ignore is not None:
+                alert["actionAfterPullRequestIgnore"] = after_ignore
+            alerts.append(alert)
+        return [
+            {"id": f"artifact-{i}", "type": "pypi", "name": "example", "version": "1.0",
+             "release": f"r{i}", "inputPurl": "pkg:pypi/example@1.0", "alerts": [alert]}
+            for i, alert in enumerate(alerts)
+        ]
+
+    def test_alert_without_action_after_pull_request_ignore_gets_no_key(self):
+        alerts = Dedupe.dedupe(self._sightings(None, None))[0]["alerts"]
+
+        self.assertEqual(len(alerts), 1)
+        self.assertNotIn("actionAfterPullRequestIgnore", alerts[0])
+
+    def test_action_after_pull_request_ignore_is_copied_from_a_single_sighting(self):
+        for after_ignore in ("error", "warn", "monitor"):
+            with self.subTest(after_ignore=after_ignore):
+                alerts = Dedupe.dedupe(self._sightings(after_ignore))[0]["alerts"]
+                self.assertEqual(alerts[0]["actionAfterPullRequestIgnore"], after_ignore)
+
+    def test_merged_action_after_pull_request_ignore_is_the_strictest_sighting(self):
+        """A sighting without the key means the ignore removes it there, so it ranks lowest"""
+        cases = [
+            ([None, "warn"], "warn"),
+            (["warn", None], "warn"),
+            (["monitor", "error", "warn"], "error"),
+            (["warn", "monitor"], "warn"),
+            ([None, "monitor"], "monitor"),
+        ]
+        for after_ignore_actions, expected in cases:
+            with self.subTest(after_ignore_actions=after_ignore_actions):
+                alerts = Dedupe.dedupe(self._sightings(*after_ignore_actions))[0]["alerts"]
+                self.assertEqual(len(alerts), 1)
+                self.assertEqual(alerts[0]["action"], "error")
+                self.assertEqual(alerts[0]["actionAfterPullRequestIgnore"], expected)
+
 
 if __name__ == '__main__':
     unittest.main()
