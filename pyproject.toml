@@ -46,8 +46,7 @@ core-metadata-version = "2.4"
 [project.optional-dependencies]
 dev = [
     "ruff>=0.3.0",
-    "hatch>=1.18.1",
-    "hatchling>=1.27.0",
+    "build>=1.2.0",
     "twine>=4.0.0"
 ]
 test = [

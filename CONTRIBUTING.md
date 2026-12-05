@@ -16,7 +16,7 @@ complete local check is:
 
 ```bash
 python -m pytest
-hatch build
+python -m build
 python -m twine check dist/*
 ```
 

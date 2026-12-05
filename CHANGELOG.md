@@ -6,9 +6,13 @@
 
 - `socketdev` now requires Python 3.11 or newer. Python 3.10 reached end of
   life in October 2026. Installs on Python 3.10 keep resolving to 3.6.x.
-- The development lockfile moves `filelock` to 4.3.3, which needs Python 3.11.
-  `filelock` comes in only through the `dev` extra, so installs of `socketdev`
-  are unaffected.
+
+### Changed: `build` replaces `hatch` for local builds
+
+- The `dev` extra replaces `hatch` and `hatchling` with `build`. Run
+  `python -m build` to build the distributions; `hatchling` remains the build
+  backend. This removes `virtualenv` and `filelock` from the development
+  lockfile. Installs of `socketdev` are unaffected.
 
 ## 3.6.4
 
