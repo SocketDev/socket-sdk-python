@@ -12,7 +12,7 @@
 - The `dev` extra replaces `hatch` and `hatchling` with `build`. Run
   `python -m build` to build the distributions; `hatchling` remains the build
   backend. This removes `virtualenv` and `filelock` from the development
-  lockfile. Installs of `socketdev` are unaffected.
+  lockfile.
 
 ## 3.6.4
 
