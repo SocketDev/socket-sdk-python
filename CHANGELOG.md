@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.6.5
+
+### Fixed: `repos.repo()` can look up a repository in a named workspace
+
+- `repos.repo()` takes an optional `workspace` argument and sends it as
+  `?workspace=`. Before, a repository outside the default workspace came back
+  as 404. `repos.post()` already forwards `workspace` to the create request.
+
 ## 3.6.4
 
 ### Fixed: every advisory on a package is kept
