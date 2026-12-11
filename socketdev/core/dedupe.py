@@ -87,6 +87,8 @@ class Dedupe:
                         consolidated_alert["start"] = alert["start"]
                     if "end" in alert:
                         consolidated_alert["end"] = alert["end"]
+                    if alert.get("actionAfterPullRequestIgnore") is not None:
+                        consolidated_alert["actionAfterPullRequestIgnore"] = alert["actionAfterPullRequestIgnore"]
                     
                     alert_map[identity] = consolidated_alert
                 else:
@@ -99,6 +101,11 @@ class Dedupe:
                     # key can belong to a release with a less severe action.
                     if Dedupe.action_rank(alert.get("action")) > Dedupe.action_rank(merged.get("action")):
                         merged["action"] = alert.get("action")
+                    after_ignore = alert.get("actionAfterPullRequestIgnore")
+                    if Dedupe.action_rank(after_ignore) > Dedupe.action_rank(
+                        merged.get("actionAfterPullRequestIgnore")
+                    ):
+                        merged["actionAfterPullRequestIgnore"] = after_ignore
 
         base = package_group[0]
         base["releases"] = sorted(releases)

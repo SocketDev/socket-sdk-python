@@ -149,6 +149,49 @@ def test_stream_keeps_each_advisory_and_its_action(api_fixture):
     ]
 
 
+def test_stream_carries_action_after_pull_request_ignore(api_fixture):
+    path = "orgs/org/full-scans/scan"
+
+    def release(name, alerts):
+        return {
+            "id": "artifact-1", "type": "pypi", "name": "example", "version": "1.0",
+            "release": name, "inputPurl": "pkg:pypi/example@1.0", "alerts": alerts,
+        }
+
+    malware = {"key": "key-malware", "type": "malware", "severity": "critical",
+               "category": "supplyChainRisk", "action": "error"}
+    typosquat = {"key": "key-typo", "type": "didYouMean", "severity": "high",
+                 "category": "supplyChainRisk", "action": "error"}
+    api_fixture.route("GET", path, ndjson(
+        release("wheel", [malware, dict(typosquat, actionAfterPullRequestIgnore="error")]),
+        release("sdist", [dict(malware, actionAfterPullRequestIgnore="warn"), typosquat]),
+    ))
+
+    typed = sdk_for(api_fixture).fullscans.stream("org", "scan", use_types=True)
+
+    alerts = {alert.type: alert for alert in typed.artifacts["artifact-1"].alerts}
+    assert alerts["malware"].action == "error"
+    assert alerts["malware"].actionAfterPullRequestIgnore == "warn"
+    assert alerts["didYouMean"].actionAfterPullRequestIgnore == "error"
+
+
+def test_stream_alert_without_action_after_pull_request_ignore_reads_none(api_fixture):
+    path = "orgs/org/full-scans/scan"
+    artifact = {
+        "id": "artifact-1",
+        "alerts": [{"key": "test-key", "type": "test", "severity": "high", "category": "quality",
+                    "action": "error"}],
+    }
+    api_fixture.route("GET", path, ndjson(artifact))
+    sdk = sdk_for(api_fixture)
+
+    raw = sdk.fullscans.stream("org", "scan")
+    typed = sdk.fullscans.stream("org", "scan", use_types=True)
+
+    assert "actionAfterPullRequestIgnore" not in raw["artifact-1"]["alerts"][0]
+    assert typed.artifacts["artifact-1"].alerts[0].actionAfterPullRequestIgnore is None
+
+
 @pytest.mark.parametrize("status", [403, 404])
 def test_deterministic_errors_stop_immediately(api_fixture, status):
     api_fixture.route("GET", "orgs/org/full-scans/scan", SocketResponse(status, {"error": {"message": "denied"}}))
