@@ -289,6 +289,12 @@ Stream a diff between two full scans. Returns a scan diff.
 - **include_license_details (str)** - Include license details ("true"/"false"). Can greatly increase response size. Defaults to "true".
 - **kwargs** - Additional query parameters
 
+**actionAfterPullRequestIgnore:** for organizations on the new Socket Policies, each alert in a diff
+or full scan says what a pull request ``@SocketSecurity ignore`` comment leaves: ``"error"``,
+``"warn"`` or ``"monitor"``. The raw response omits the key when the ignore removes the alert, and
+for organizations not on the new Socket Policies. A typed ``SocketAlert`` sets it to ``None`` in
+both cases, so ``None`` alone does not tell you which policies the organization uses.
+
 fullscans.stream(org_slug, full_scan_id, use_types=False)
 """""""""""""""""""""""""""""""""""""""""""""""""""""""""
 Stream all SBOM artifacts for a full scan. If the scan is still being analyzed, the SDK polls

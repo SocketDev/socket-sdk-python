@@ -1,8 +1,10 @@
 import json
 import unittest
 from dataclasses import asdict
+from unittest.mock import Mock, patch
 
-from socketdev.fullscans import DiffArtifacts, SocketAlert
+from socketdev import socketdev
+from socketdev.fullscans import DiffArtifacts, SocketAlert, StreamDiffResponse
 
 DIFF_SCAN_ARTIFACTS = json.loads("""
 {
@@ -54,6 +56,33 @@ class TestActionAfterPullRequestIgnore(unittest.TestCase):
         self.assertIsNone(asdict(alert)["actionAfterPullRequestIgnore"])
         self.assertEqual(alert.to_dict(), asdict(alert))
         self.assertEqual(list(asdict(alert))[-1], "actionAfterPullRequestIgnore")
+
+
+def _commit(scan_id):
+    return {"repository_id": "repo-1", "branch": "main", "id": scan_id,
+            "organization_id": "org-1", "committers": []}
+
+
+class TestStreamDiffCarriesActionAfterPullRequestIgnore(unittest.TestCase):
+    def test_typed_stream_diff_keeps_the_field(self):
+        response = Mock(status_code=200, headers={"content-type": "application/json"})
+        response.json.return_value = {
+            "before": _commit("scan-before"),
+            "after": _commit("scan-after"),
+            "diff_report_url": "https://socket.dev/diff",
+            "artifacts": DIFF_SCAN_ARTIFACTS,
+        }
+        with patch("socketdev.core.api.requests") as requests:
+            requests.request.return_value = response
+            result = socketdev(token="test-token").fullscans.stream_diff(
+                "org", "scan-before", "scan-after", use_types=True
+            )
+
+        self.assertIsInstance(result, StreamDiffResponse)
+        alerts = {alert.key: alert for alert in result.data.artifacts.added[0].alerts}
+        self.assertEqual(alerts["key-kept"].actionAfterPullRequestIgnore, "error")
+        self.assertEqual(alerts["key-lowered"].actionAfterPullRequestIgnore, "warn")
+        self.assertIsNone(alerts["key-removed"].actionAfterPullRequestIgnore)
 
 
 if __name__ == "__main__":
