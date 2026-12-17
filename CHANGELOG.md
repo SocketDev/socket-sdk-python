@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.7.0
+## 3.8.0
 
 ### Removed: SDK calls that requested paths the API does not route
 
@@ -21,6 +21,23 @@ removed arguments to `dependencies.get()` raises `TypeError`, code that uses
 - The `repositories` module and `socketdev(...).repositories` are removed. Its
   only method, `list()`, requested `GET repos`. Use `repos.get(org_slug)` to list
   repositories.
+
+## 3.7.0
+
+### Added: `SocketAlert.actionAfterPullRequestIgnore`
+
+- Alerts read from `diffscans.get()` (through `DiffArtifacts.from_dict`),
+  `fullscans.stream_diff()` and `fullscans.stream()` carry the API's new
+  `actionAfterPullRequestIgnore`: the action an alert keeps when a pull or
+  merge request comment ignores its package (`error`, `warn` or `monitor`).
+  It is `None` when the API leaves it out, which means the ignore removes the
+  alert. The API sends it only for organizations on the new Socket Policies.
+- `fullscans.stream()` keeps it when it merges duplicate alerts, taking the
+  strictest value across the sightings (`error`, then `warn`, then `monitor`).
+  A sighting without it counts as least strict.
+- Serializing an alert (`to_dict()`, or `dataclasses.asdict()` on an alert or
+  on anything that contains alerts) now includes an
+  `actionAfterPullRequestIgnore` key, `None` when the API didn't send it.
 
 ## 3.6.4
 
