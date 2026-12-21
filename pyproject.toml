@@ -46,7 +46,7 @@ core-metadata-version = "2.4"
 # modern, faster linter and language server. install with `pip install -e ".[dev]"`
 [project.optional-dependencies]
 dev = [
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "pre-commit==4.6.2",
     "hatch>=1.18.1",
     "hatchling>=1.27.0",
