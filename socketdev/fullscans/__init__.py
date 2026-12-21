@@ -502,6 +502,7 @@ class SocketAlert:
     props: dict[str, Any] | None = None
     action: str | None = None
     actionPolicyIndex: int | None = None
+    actionAfterPullRequestIgnore: str | None = None
 
     def __getitem__(self, key):
         return getattr(self, key)
@@ -525,6 +526,7 @@ class SocketAlert:
             props=data.get("props"),
             action=data.get("action"),
             actionPolicyIndex=data.get("actionPolicyIndex"),
+            actionAfterPullRequestIgnore=data.get("actionAfterPullRequestIgnore"),
         )
 
 

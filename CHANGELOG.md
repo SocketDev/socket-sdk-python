@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.6.5
+## 3.7.1
 
 ### Changed
 
@@ -12,6 +12,23 @@
 - Report uploads close files opened from paths after the request, including on
   failure. Streams supplied by callers remain open.
 - Lazy-file validation remains active under `python -O`.
+
+## 3.7.0
+
+### Added: `SocketAlert.actionAfterPullRequestIgnore`
+
+- Alerts read from `diffscans.get()` (through `DiffArtifacts.from_dict`),
+  `fullscans.stream_diff()` and `fullscans.stream()` carry the API's new
+  `actionAfterPullRequestIgnore`: the action an alert keeps when a pull or
+  merge request comment ignores its package (`error`, `warn` or `monitor`).
+  It is `None` when the API leaves it out, which means the ignore removes the
+  alert. The API sends it only for organizations on the new Socket Policies.
+- `fullscans.stream()` keeps it when it merges duplicate alerts, taking the
+  strictest value across the sightings (`error`, then `warn`, then `monitor`).
+  A sighting without it counts as least strict.
+- Serializing an alert (`to_dict()`, or `dataclasses.asdict()` on an alert or
+  on anything that contains alerts) now includes an
+  `actionAfterPullRequestIgnore` key, `None` when the API didn't send it.
 
 ## 3.6.4
 
