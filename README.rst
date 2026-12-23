@@ -515,7 +515,9 @@ Create a new Socket Repository
 
 repos.repo()
 """"""""""""
-Get a list of information about the tracked repositories
+Get information about a single tracked repository. Pass ``workspace`` to
+look the repository up in a named workspace. Omitting ``workspace`` uses
+the default workspace.
 
 **Usage:**
 
@@ -524,6 +526,14 @@ Get a list of information about the tracked repositories
     from socketdev import socketdev
     socket = socketdev(token="REPLACE_ME")
     print(socket.repos.repo(org_slug="example", repo_name="example-repo"))
+    print(socket.repos.repo(org_slug="example", repo_name="example-repo", workspace="my-workspace"))
+
+**PARAMETERS:**
+
+- **org_slug (str)** - The organization name
+- **repo_name (str)** - The name of the Socket Repository
+- **use_types (bool)** - Whether to return typed response objects (default: False)
+- **workspace (str, optional)** - The workspace to look the repository up in. If omitted, the default workspace is used.
 
 repos.update()
 """"""""""""""

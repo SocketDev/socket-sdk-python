@@ -22,6 +22,11 @@ removed arguments to `dependencies.get()` raises `TypeError`, code that uses
   only method, `list()`, requested `GET repos`. Use `repos.get(org_slug)` to list
   repositories.
 
+### Fixed: repository lookup in named workspaces
+
+- Pass `workspace` to `repos.repo()` to look up a repository in a named
+  workspace. Omitting it uses the default workspace.
+
 ## 3.7.0
 
 ### Added: `SocketAlert.actionAfterPullRequestIgnore`
