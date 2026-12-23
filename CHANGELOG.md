@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.7.1
+## 3.8.1
 
 ### Fixed: reject duplicate multipart upload keys
 
@@ -8,6 +8,36 @@
   Distinct paths that map to the same multipart field name raise `ValueError`
   before sending a request. Prepared full-scan parts with duplicate field names
   also raise `ValueError`. The error names the colliding field and both sources.
+
+## 3.8.0
+
+### Added
+
+- `repos.repo(..., workspace=...)` can look up a repository in a named workspace.
+
+### Changed
+
+- Full-scan parameter normalization uses debug logging instead of stdout.
+- Development checks use Ruff 0.17.7 with matching CI and pre-commit commands;
+  hooks support shared Git worktrees and use a persistent tool installation.
+- PR preview publication requires the `publish-preview` label.
+
+### Fixed
+
+- Repository updates serialize all keyword arguments into the request body.
+- Report uploads close files opened from paths, including when requests fail;
+  caller-provided streams remain open.
+- Lazy-file validation remains active under `python -O`.
+
+### Removed
+
+- The unsupported `repositories` module and client attribute. Use
+  `repos.get(org_slug)` to list repositories.
+- `token_id` from `apitokens.update()`. Pass exactly one of `uuid`, `id`, `token`,
+  or `hash` as a keyword argument to identify the token in the request body.
+- The unsupported `org_slug`, `ecosystem`, `package`, and `version` arguments
+  from `dependencies.get()`. Use `get(limit=50, offset=0)` to search;
+  positional arguments now set `limit` and `offset`.
 
 ## 3.7.0
 

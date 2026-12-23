@@ -16,9 +16,7 @@ def test_preview_is_triggered_only_by_pull_request_label_events():
 
 def test_preview_context_requires_the_preview_label_and_a_same_repository_pr():
     workflow = WORKFLOW.read_text(encoding="utf-8")
-    condition = re.search(
-        r"^  context:\n    if: >-\n((?: {6}[^\n]+\n)+)", workflow, re.MULTILINE
-    )
+    condition = re.search(r"^  context:\n    if: >-\n((?: {6}[^\n]+\n)+)", workflow, re.MULTILINE)
 
     assert condition is not None
     assert " ".join(condition.group(1).split()) == (

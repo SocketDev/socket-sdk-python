@@ -11,10 +11,9 @@ from urllib3.fields import RequestField
 
 from socketdev.dependencies import Dependencies
 from socketdev.diffscans import DiffScans
-from socketdev.fullscans import FullScans, FullScanParams
+from socketdev.fullscans import FullScanParams, FullScans
 from socketdev.uploadmanifests import UploadManifests
 from socketdev.utils import Utils
-
 
 COLLISIONS = [
     (["/x/a/package.json", "/x/b/package.json"], {"base_paths": ["/x/a", "/x/b"]}, "package.json"),
@@ -28,24 +27,20 @@ COLLISIONS = [
 
 
 def assert_collision(error, key, paths):
-    assert str(error.value) == (
-        f"Duplicate upload key '{key}' from '{paths[0]}' and '{paths[1]}'"
-    )
+    assert str(error.value) == (f"Duplicate upload key '{key}' from '{paths[0]}' and '{paths[1]}'")
 
 
 @pytest.mark.parametrize("paths,options,key", COLLISIONS)
 def test_lazy_utility_rejects_collisions_before_creating_loaders(paths, options, key):
-    with patch("socketdev.utils.LazyFileLoader") as loader:
-        with pytest.raises(ValueError) as error:
-            Utils.load_files_for_sending_lazy(paths, **options)
+    with patch("socketdev.utils.LazyFileLoader") as loader, pytest.raises(ValueError) as error:
+        Utils.load_files_for_sending_lazy(paths, **options)
     assert_collision(error, key, paths)
     loader.assert_not_called()
 
 
 def test_lazy_utility_rejects_collisions_before_changing_descriptor_limit():
-    with patch("socketdev.utils._fd_manager") as manager:
-        with pytest.raises(ValueError, match="Duplicate upload key"):
-            Utils.load_files_for_sending_lazy(["./package.json", "package.json"], max_open_files=1)
+    with patch("socketdev.utils._fd_manager") as manager, pytest.raises(ValueError, match="Duplicate upload key"):
+        Utils.load_files_for_sending_lazy(["./package.json", "package.json"], max_open_files=1)
     manager.set_max_open_files.assert_not_called()
 
 
@@ -53,10 +48,13 @@ def test_lazy_utility_rejects_collisions_before_changing_descriptor_limit():
 @pytest.mark.parametrize("lazy", [True, False])
 def test_manifest_upload_rejects_collisions_before_reading_or_sending(paths, options, key, lazy):
     api = Mock()
-    with patch("os.path.exists", return_value=True), patch("os.path.isfile", return_value=True):
-        with patch("builtins.open") as opened:
-            with pytest.raises(ValueError) as error:
-                UploadManifests(api).upload_manifest_files("org", paths, use_lazy_loading=lazy, **options)
+    with (
+        patch("os.path.exists", return_value=True),
+        patch("os.path.isfile", return_value=True),
+        patch("builtins.open") as opened,
+        pytest.raises(ValueError) as error,
+    ):
+        UploadManifests(api).upload_manifest_files("org", paths, use_lazy_loading=lazy, **options)
     assert_collision(error, key, paths)
     opened.assert_not_called()
     api.do_request.assert_not_called()
@@ -82,9 +80,12 @@ def test_clean_manifest_upload_preserves_keys_order_and_contents(tmp_path, lazy,
     api.do_request.return_value.status_code = 200
     api.do_request.return_value.json.return_value = {"tarHash": "hash"}
     upload_paths = [*paths, paths[0]] if repeat_path else paths
-    assert UploadManifests(api).upload_manifest_files(
-        "org", [str(path) for path in upload_paths], base_paths=[str(tmp_path)], use_lazy_loading=lazy
-    ) == "hash"
+    assert (
+        UploadManifests(api).upload_manifest_files(
+            "org", [str(path) for path in upload_paths], base_paths=[str(tmp_path)], use_lazy_loading=lazy
+        )
+        == "hash"
+    )
     files = api.do_request.call_args.kwargs["files"]
     assert [key for key, _ in files] == ["frontend/package.json", "backend/package.json"]
     for i, (key, (filename, content)) in enumerate(files):
@@ -265,6 +266,7 @@ def test_prepared_fullscan_preserves_unnamed_part():
     FullScans(api).post(files, FullScanParams(repo="repo", org_slug="org"))
     forwarded = api.do_request.call_args.kwargs["files"]
     with patch("urllib3.filepost.choose_boundary", return_value="test-boundary"):
-        assert Request("POST", "https://example.test", files=files).prepare().body == Request(
-            "POST", "https://example.test", files=forwarded
-        ).prepare().body
+        assert (
+            Request("POST", "https://example.test", files=files).prepare().body
+            == Request("POST", "https://example.test", files=forwarded).prepare().body
+        )

@@ -48,8 +48,7 @@ class TestActionAfterPullRequestIgnore(unittest.TestCase):
 
     def test_absent_field_serializes_as_none(self):
         alert = SocketAlert.from_dict(
-            {"key": "k", "type": "malware", "severity": "critical",
-             "category": "supplyChainRisk", "action": "error"}
+            {"key": "k", "type": "malware", "severity": "critical", "category": "supplyChainRisk", "action": "error"}
         )
 
         self.assertIsNone(alert.actionAfterPullRequestIgnore)
@@ -59,8 +58,7 @@ class TestActionAfterPullRequestIgnore(unittest.TestCase):
 
 
 def _commit(scan_id):
-    return {"repository_id": "repo-1", "branch": "main", "id": scan_id,
-            "organization_id": "org-1", "committers": []}
+    return {"repository_id": "repo-1", "branch": "main", "id": scan_id, "organization_id": "org-1", "committers": []}
 
 
 class TestStreamDiffCarriesActionAfterPullRequestIgnore(unittest.TestCase):
