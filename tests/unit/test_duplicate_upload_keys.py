@@ -17,7 +17,6 @@ from socketdev.utils import Utils
 
 
 COLLISIONS = [
-    (["./services/a/package.json"] * 2, {"base_paths": ["."]}, "services/a/package.json"),
     (["/x/a/package.json", "/x/b/package.json"], {"base_paths": ["/x/a", "/x/b"]}, "package.json"),
     ([r"C:\repo\package.json", "C:/repo/package.json"], {"base_path": r"C:\repo"}, "package.json"),
     (["./package.json", "package.json"], {}, "package.json"),
@@ -46,7 +45,7 @@ def test_lazy_utility_rejects_collisions_before_creating_loaders(paths, options,
 def test_lazy_utility_rejects_collisions_before_changing_descriptor_limit():
     with patch("socketdev.utils._fd_manager") as manager:
         with pytest.raises(ValueError, match="Duplicate upload key"):
-            Utils.load_files_for_sending_lazy(["package.json"] * 2, max_open_files=1)
+            Utils.load_files_for_sending_lazy(["./package.json", "package.json"], max_open_files=1)
     manager.set_max_open_files.assert_not_called()
 
 
@@ -73,7 +72,8 @@ def test_fullscan_rejects_collisions_before_sending(paths, options, key):
 
 
 @pytest.mark.parametrize("lazy", [True, False])
-def test_clean_manifest_upload_preserves_keys_order_and_contents(tmp_path, lazy):
+@pytest.mark.parametrize("repeat_path", [False, True])
+def test_clean_manifest_upload_preserves_keys_order_and_contents(tmp_path, lazy, repeat_path):
     paths = [tmp_path / "frontend" / "package.json", tmp_path / "backend" / "package.json"]
     for i, path in enumerate(paths):
         path.parent.mkdir()
@@ -81,8 +81,9 @@ def test_clean_manifest_upload_preserves_keys_order_and_contents(tmp_path, lazy)
     api = Mock()
     api.do_request.return_value.status_code = 200
     api.do_request.return_value.json.return_value = {"tarHash": "hash"}
+    upload_paths = [*paths, paths[0]] if repeat_path else paths
     assert UploadManifests(api).upload_manifest_files(
-        "org", [str(path) for path in paths], base_path=str(tmp_path), use_lazy_loading=lazy
+        "org", [str(path) for path in upload_paths], base_paths=[str(tmp_path)], use_lazy_loading=lazy
     ) == "hash"
     files = api.do_request.call_args.kwargs["files"]
     assert [key for key, _ in files] == ["frontend/package.json", "backend/package.json"]
@@ -97,13 +98,15 @@ def test_clean_manifest_upload_preserves_keys_order_and_contents(tmp_path, lazy)
             assert content == f"manifest {i}".encode()
 
 
-def test_clean_fullscan_preserves_lazy_multipart_keys(tmp_path):
+@pytest.mark.parametrize("repeat_path", [False, True])
+def test_clean_fullscan_preserves_lazy_multipart_keys(tmp_path, repeat_path):
     paths = [str(tmp_path / "a" / "package.json"), str(tmp_path / "b" / "package.json")]
     api = Mock()
     api.do_request.return_value.status_code = 201
     api.do_request.return_value.json.return_value = {"id": "scan"}
+    upload_paths = [*paths, paths[0]] if repeat_path else paths
     assert FullScans(api).post(
-        paths, FullScanParams(repo="repo", org_slug="org"), use_lazy_loading=True, base_path=str(tmp_path)
+        upload_paths, FullScanParams(repo="repo", org_slug="org"), use_lazy_loading=True, base_paths=[str(tmp_path)]
     ) == {"id": "scan"}
     files = api.do_request.call_args.kwargs["files"]
     assert [(key, value[0], value[1].file_path) for key, value in files] == [

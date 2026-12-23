@@ -324,13 +324,25 @@ class Utils:
             seen[wire_key] = source
 
     @staticmethod
-    def calculate_upload_keys(files: List[str], workspace: Optional[str] = None, base_path: Optional[str] = None, base_paths: Optional[List[str]] = None) -> List[Tuple[str, str]]:
-        """Pair each multipart field name with its original source path."""
+    def prepare_upload_keys(
+        files: List[str],
+        workspace: Optional[str] = None,
+        base_path: Optional[str] = None,
+        base_paths: Optional[List[str]] = None,
+        *,
+        reject_duplicate_keys: bool = True,
+    ) -> List[Tuple[str, str]]:
+        """Pair multipart keys with source paths and validate them before reading files."""
         workspace, base_path, base_paths = Utils._normalize_upload_options(workspace, base_path, base_paths)
-        return [
+        # Overlapping scan roots can discover the same path more than once.
+        paths = dict.fromkeys(files) if reject_duplicate_keys else files
+        key_sources = [
             (Utils._calculate_normalized_upload_key(path.replace("\\", "/"), workspace, base_path, base_paths), path)
-            for path in files
+            for path in paths
         ]
+        if reject_duplicate_keys:
+            Utils.validate_upload_keys(key_sources)
+        return key_sources
 
     @staticmethod
     def load_files_for_sending_lazy(
@@ -356,7 +368,7 @@ class Utils:
             max_open_files: Maximum number of files to keep open simultaneously (default: 100)
             base_path: Optional base path to strip from key names for cleaner file organization
             base_paths: Optional list of base paths to strip from key names (takes precedence over base_path)
-            reject_duplicate_keys: Whether to reject repeated multipart field names
+            reject_duplicate_keys: Whether to coalesce repeated paths and reject keys shared by distinct paths
 
         Returns:
             List of tuples formatted for requests multipart upload:
@@ -366,9 +378,9 @@ class Utils:
             ValueError: If duplicate-key rejection is enabled and two paths produce the same key.
         """
         upload_files = [path for path in files if not os.path.isdir(path.replace("\\", "/"))]
-        key_sources = Utils.calculate_upload_keys(upload_files, workspace, base_path, base_paths)
-        if reject_duplicate_keys:
-            Utils.validate_upload_keys(key_sources)
+        key_sources = Utils.prepare_upload_keys(
+            upload_files, workspace, base_path, base_paths, reject_duplicate_keys=reject_duplicate_keys
+        )
 
         # Changing the shared limit can close files belonging to other uploads.
         _fd_manager.set_max_open_files(max_open_files)

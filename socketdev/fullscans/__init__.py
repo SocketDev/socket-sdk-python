@@ -502,6 +502,7 @@ class SocketAlert:
     props: Optional[Dict[str, Any]] = None
     action: Optional[str] = None
     actionPolicyIndex: Optional[int] = None
+    actionAfterPullRequestIgnore: Optional[str] = None
 
     def __getitem__(self, key):
         return getattr(self, key)
@@ -525,6 +526,7 @@ class SocketAlert:
             props=data.get("props"),
             action=data.get("action"),
             actionPolicyIndex=data.get("actionPolicyIndex"),
+            actionAfterPullRequestIgnore=data.get("actionAfterPullRequestIgnore"),
         )
 
 
@@ -856,7 +858,8 @@ class FullScans:
         Create a new full scan by uploading manifest files.
         
         Args:
-            files: Multipart entries for Requests, or file paths when using lazy loading
+            files: Multipart entries for Requests, or file paths when using lazy loading.
+                   Exact repeats in the lazy path list are uploaded once.
             params: FullScanParams object containing scan configuration
             use_types: Whether to return typed response objects (default: False)
             use_lazy_loading: Whether to use lazy file loading to prevent "too many open files" 

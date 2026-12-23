@@ -20,7 +20,7 @@ class UploadManifests:
         
         Args:
             org_slug: Organization slug
-            file_paths: List of manifest file paths to upload
+            file_paths: List of manifest paths to upload. Exact repeats are uploaded once.
             workspace: Base directory path to make paths relative to
             base_path: Optional base path to strip from key names for cleaner file organization
             base_paths: Optional list of base paths to strip from key names (takes precedence over base_path)
@@ -50,8 +50,7 @@ class UploadManifests:
         else:
             # Fallback to basic file loading if needed
             loaded_files = []
-            key_sources = Utils.calculate_upload_keys(valid_files, workspace, base_path, base_paths)
-            Utils.validate_upload_keys(key_sources)
+            key_sources = Utils.prepare_upload_keys(valid_files, workspace, base_path, base_paths)
             for key, file_path in key_sources:
                 with open(file_path, 'rb') as f:
                     loaded_files.append((key, (key, f.read())))

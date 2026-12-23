@@ -1,13 +1,30 @@
 # Changelog
 
-## 3.6.5
+## 3.7.1
 
 ### Fixed: reject duplicate multipart upload keys
 
-- Manifest uploads and full scans now raise `ValueError` before sending a
-  request when multiple files map to the same multipart field name. The error
-  includes the colliding key and both source paths; files are never silently
-  dropped. Key calculation is shared by lazy and eager manifest uploads.
+- Manifest uploads and lazy full scans upload repeated source paths once.
+  Distinct paths that map to the same multipart field name raise `ValueError`
+  before sending a request. Prepared full-scan parts with duplicate field names
+  also raise `ValueError`. The error names the colliding field and both sources.
+
+## 3.7.0
+
+### Added: `SocketAlert.actionAfterPullRequestIgnore`
+
+- Alerts read from `diffscans.get()` (through `DiffArtifacts.from_dict`),
+  `fullscans.stream_diff()` and `fullscans.stream()` carry the API's new
+  `actionAfterPullRequestIgnore`: the action an alert keeps when a pull or
+  merge request comment ignores its package (`error`, `warn` or `monitor`).
+  It is `None` when the API leaves it out, which means the ignore removes the
+  alert. The API sends it only for organizations on the new Socket Policies.
+- `fullscans.stream()` keeps it when it merges duplicate alerts, taking the
+  strictest value across the sightings (`error`, then `warn`, then `monitor`).
+  A sighting without it counts as least strict.
+- Serializing an alert (`to_dict()`, or `dataclasses.asdict()` on an alert or
+  on anything that contains alerts) now includes an
+  `actionAfterPullRequestIgnore` key, `None` when the API didn't send it.
 
 ## 3.6.4
 
