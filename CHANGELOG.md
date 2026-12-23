@@ -2,30 +2,33 @@
 
 ## 3.8.0
 
-### Removed: SDK calls that requested paths the API does not route
+### Added
 
-These calls failed with a 404 on every request, whatever the token. This is a
-minor release rather than a patch because the signatures change: passing the
-removed arguments to `dependencies.get()` raises `TypeError`, code that uses
-`repositories` can no longer find it, and positional arguments to
-`dependencies.get()` now set `limit` and `offset`.
+- `repos.repo(..., workspace=...)` can look up a repository in a named workspace.
 
-- `apitokens.update()` no longer takes `token_id`. It always calls
-  `POST orgs/{org_slug}/api-tokens/update`, which reads the token to update from
-  the request body. Pass exactly one of `uuid`, `id`, `token` or `hash` in the
-  keyword arguments.
-- `dependencies.get()` no longer takes `org_slug`, `ecosystem`, `package` and
-  `version`. Its signature is `get(limit=50, offset=0)`, as the README documents,
-  and it always searches. Positional arguments now set `limit` and `offset`;
-  they used to be bound to the removed parameters and ignored.
-- The `repositories` module and `socketdev(...).repositories` are removed. Its
-  only method, `list()`, requested `GET repos`. Use `repos.get(org_slug)` to list
-  repositories.
+### Changed
 
-### Fixed: repository lookup in named workspaces
+- Full-scan parameter normalization uses debug logging instead of stdout.
+- Development checks use Ruff 0.17.7 with matching CI and pre-commit commands;
+  hooks support shared Git worktrees and use a persistent tool installation.
+- PR preview publication requires the `publish-preview` label.
 
-- Pass `workspace` to `repos.repo()` to look up a repository in a named
-  workspace. Omitting it uses the default workspace.
+### Fixed
+
+- Repository updates serialize all keyword arguments into the request body.
+- Report uploads close files opened from paths, including when requests fail;
+  caller-provided streams remain open.
+- Lazy-file validation remains active under `python -O`.
+
+### Removed
+
+- The unsupported `repositories` module and client attribute. Use
+  `repos.get(org_slug)` to list repositories.
+- `token_id` from `apitokens.update()`. Pass exactly one of `uuid`, `id`, `token`,
+  or `hash` as a keyword argument to identify the token in the request body.
+- The unsupported `org_slug`, `ecosystem`, `package`, and `version` arguments
+  from `dependencies.get()`. Use `get(limit=50, offset=0)` to search;
+  positional arguments now set `limit` and `offset`.
 
 ## 3.7.0
 

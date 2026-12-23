@@ -1,8 +1,7 @@
 import json
 import logging
-from typing import Optional, Union
+from dataclasses import asdict, dataclass
 from urllib.parse import quote
-from dataclasses import dataclass, asdict
 
 log = logging.getLogger("socketdev")
 
@@ -19,7 +18,7 @@ class RepositoryInfo:
     visibility: str
     archived: bool
     default_branch: str
-    slug: Optional[str] = None
+    slug: str | None = None
 
     def __getitem__(self, key):
         return getattr(self, key)
@@ -40,7 +39,7 @@ class RepositoryInfo:
             visibility=data.get("visibility", "private"),
             archived=data.get("archived", False),
             default_branch=data.get("default_branch", "main"),
-            slug=data["slug"]
+            slug=data["slug"],
         )
 
 
@@ -48,8 +47,8 @@ class RepositoryInfo:
 class GetRepoResponse:
     success: bool
     status: int
-    data: Optional[RepositoryInfo] = None
-    message: Optional[str] = None
+    data: RepositoryInfo | None = None
+    message: str | None = None
 
     def __getitem__(self, key):
         return getattr(self, key)
@@ -104,8 +103,8 @@ class Repos:
         org_slug: str,
         repo_name: str,
         use_types: bool = False,
-        workspace: Optional[str] = None,
-    ) -> Union[dict, GetRepoResponse]:
+        workspace: str | None = None,
+    ) -> dict | GetRepoResponse:
         path = f"orgs/{org_slug}/repos/{repo_name}"
         if workspace:
             path += f"?workspace={quote(workspace, safe='')}"
@@ -137,10 +136,7 @@ class Repos:
         return {}
 
     def post(self, org_slug: str, **kwargs) -> dict:
-        params = {}
-        if kwargs:
-            for key, val in kwargs.items():
-                params[key] = val
+        params = dict(kwargs)
         if len(params) == 0:
             return {}
 
@@ -156,10 +152,7 @@ class Repos:
         return {}
 
     def update(self, org_slug: str, repo_name: str, **kwargs) -> dict:
-        params = {}
-        if kwargs:
-            for key, val in kwargs.keys():
-                params[key] = val
+        params = dict(kwargs)
         if len(params) == 0:
             return {}
 
