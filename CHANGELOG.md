@@ -1,12 +1,48 @@
 # Changelog
 
-## 3.6.5
+## 3.8.0
 
-### Fixed: `repos.repo()` can look up a repository in a named workspace
+### Removed: SDK calls that requested paths the API does not route
 
-- `repos.repo()` takes an optional `workspace` argument and sends it as
-  `?workspace=`. Before, a repository outside the default workspace came back
-  as 404. `repos.post()` already forwards `workspace` to the create request.
+These calls failed with a 404 on every request, whatever the token. This is a
+minor release rather than a patch because the signatures change: passing the
+removed arguments to `dependencies.get()` raises `TypeError`, code that uses
+`repositories` can no longer find it, and positional arguments to
+`dependencies.get()` now set `limit` and `offset`.
+
+- `apitokens.update()` no longer takes `token_id`. It always calls
+  `POST orgs/{org_slug}/api-tokens/update`, which reads the token to update from
+  the request body. Pass exactly one of `uuid`, `id`, `token` or `hash` in the
+  keyword arguments.
+- `dependencies.get()` no longer takes `org_slug`, `ecosystem`, `package` and
+  `version`. Its signature is `get(limit=50, offset=0)`, as the README documents,
+  and it always searches. Positional arguments now set `limit` and `offset`;
+  they used to be bound to the removed parameters and ignored.
+- The `repositories` module and `socketdev(...).repositories` are removed. Its
+  only method, `list()`, requested `GET repos`. Use `repos.get(org_slug)` to list
+  repositories.
+
+### Fixed: repository lookup in named workspaces
+
+- Pass `workspace` to `repos.repo()` to look up a repository in a named
+  workspace. Omitting it uses the default workspace.
+
+## 3.7.0
+
+### Added: `SocketAlert.actionAfterPullRequestIgnore`
+
+- Alerts read from `diffscans.get()` (through `DiffArtifacts.from_dict`),
+  `fullscans.stream_diff()` and `fullscans.stream()` carry the API's new
+  `actionAfterPullRequestIgnore`: the action an alert keeps when a pull or
+  merge request comment ignores its package (`error`, `warn` or `monitor`).
+  It is `None` when the API leaves it out, which means the ignore removes the
+  alert. The API sends it only for organizations on the new Socket Policies.
+- `fullscans.stream()` keeps it when it merges duplicate alerts, taking the
+  strictest value across the sightings (`error`, then `warn`, then `monitor`).
+  A sighting without it counts as least strict.
+- Serializing an alert (`to_dict()`, or `dataclasses.asdict()` on an alert or
+  on anything that contains alerts) now includes an
+  `actionAfterPullRequestIgnore` key, `None` when the API didn't send it.
 
 ## 3.6.4
 
