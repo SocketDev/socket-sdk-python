@@ -6,6 +6,8 @@ import weakref
 from threading import Lock
 from typing import Literal, cast
 
+from urllib3.fields import RequestField
+
 log = logging.getLogger("socketdev")
 
 IntegrationType = Literal["api", "github", "gitlab", "bitbucket", "azure"]
@@ -241,12 +243,119 @@ class Utils:
         return cast(IntegrationType, integration_type)
 
     @staticmethod
-    def load_files_for_sending_lazy(  # noqa: C901
+    def calculate_upload_key(
+        file_path: str, workspace: str | None = None, base_path: str | None = None, base_paths: list[str] | None = None
+    ) -> str:
+        """Calculate the repo-relative multipart field name for a manifest."""
+        workspace, base_path, base_paths = Utils._normalize_upload_options(workspace, base_path, base_paths)
+        return Utils._calculate_normalized_upload_key(file_path.replace("\\", "/"), workspace, base_path, base_paths)
+
+    @staticmethod
+    def _normalize_upload_options(workspace, base_path, base_paths):
+        return (
+            workspace.replace("\\", "/") if workspace else workspace,
+            base_path.replace("\\", "/") if base_path else base_path,
+            [path.replace("\\", "/") for path in base_paths] if base_paths else base_paths,
+        )
+
+    @staticmethod
+    def _calculate_normalized_upload_key(file_path, workspace, base_path, base_paths):  # noqa: C901
+        key = file_path
+        path_stripped = False
+
+        if base_paths:
+            for bp in base_paths:
+                normalized_base_path = bp.rstrip("/") + "/" if not bp.endswith("/") else bp
+                if key.startswith(normalized_base_path):
+                    key = key[len(normalized_base_path) :]
+                    path_stripped = True
+                    break
+                if key.startswith(bp.rstrip("/")):
+                    stripped_base = bp.rstrip("/")
+                    if key.startswith(stripped_base + "/") or key == stripped_base:
+                        key = key[len(stripped_base) :]
+                        key = key.lstrip("/")
+                        path_stripped = True
+                        break
+        elif base_path:
+            normalized_base_path = base_path.rstrip("/") + "/" if not base_path.endswith("/") else base_path
+            if key.startswith(normalized_base_path):
+                key = key[len(normalized_base_path) :]
+                path_stripped = True
+            elif key.startswith(base_path.rstrip("/")):
+                stripped_base = base_path.rstrip("/")
+                if key.startswith(stripped_base + "/") or key == stripped_base:
+                    key = key[len(stripped_base) :]
+                    key = key.lstrip("/")
+                    path_stripped = True
+
+        # Use the workspace when no base path matched.
+        if not path_stripped and workspace and file_path.startswith(workspace):
+            key = file_path[len(workspace) :]
+            while key.startswith("/"):
+                key = key[1:]
+            path_stripped = True
+
+        # Clean up relative path prefixes, but preserve filename dots
+        while key.startswith("./"):
+            key = key[2:]
+        while key.startswith("../"):
+            key = key[3:]
+        while key.startswith("/"):
+            key = key[1:]
+
+        # Remove Windows drive letter if present (C:/...)
+        if len(key) > 2 and key[1] == ":" and (key[2] == "/" or key[2] == "\\"):
+            key = key[2:]
+            while key.startswith("/"):
+                key = key[1:]
+
+        return key
+
+    @staticmethod
+    def validate_upload_keys(key_sources: list[tuple[str, str]]) -> None:
+        """Reject colliding multipart keys, preserving source paths for diagnostics."""
+        seen = {}
+        formatter = RequestField(name="", data=None).header_formatter
+        for key, source in key_sources:
+            if key is None:
+                continue
+            # Extract the escaped value from the encoder's name="<key>" parameter.
+            wire_key = formatter("name", key)[6:-1]
+            if wire_key in seen:
+                raise ValueError(f"Duplicate upload key '{wire_key}' from '{seen[wire_key]}' and '{source}'")
+            seen[wire_key] = source
+
+    @staticmethod
+    def prepare_upload_keys(
+        files: list[str],
+        workspace: str | None = None,
+        base_path: str | None = None,
+        base_paths: list[str] | None = None,
+        *,
+        reject_duplicate_keys: bool = True,
+    ) -> list[tuple[str, str]]:
+        """Pair multipart keys with source paths and validate them before reading files."""
+        workspace, base_path, base_paths = Utils._normalize_upload_options(workspace, base_path, base_paths)
+        # Overlapping scan roots can discover the same path more than once.
+        paths = dict.fromkeys(files) if reject_duplicate_keys else files
+        key_sources = [
+            (Utils._calculate_normalized_upload_key(path.replace("\\", "/"), workspace, base_path, base_paths), path)
+            for path in paths
+        ]
+        if reject_duplicate_keys:
+            Utils.validate_upload_keys(key_sources)
+        return key_sources
+
+    @staticmethod
+    def load_files_for_sending_lazy(
         files: list[str],
         workspace: str | None = None,
         max_open_files: int = 100,
         base_path: str | None = None,
         base_paths: list[str] | None = None,
+        *,
+        reject_duplicate_keys: bool = True,
     ) -> list[tuple[str, tuple[str, LazyFileLoader]]]:
         """
         Prepares files for sending to the Socket API using lazy loading.
@@ -262,82 +371,26 @@ class Utils:
             max_open_files: Maximum number of files to keep open simultaneously (default: 100)
             base_path: Optional base path to strip from key names for cleaner file organization
             base_paths: Optional list of base paths to strip from key names (takes precedence over base_path)
+            reject_duplicate_keys: Whether to coalesce repeated paths and reject keys shared by distinct paths
 
         Returns:
             List of tuples formatted for requests multipart upload:
             [(field_name, (filename, lazy_file_object)), ...]
+
+        Raises:
+            ValueError: If duplicate-key rejection is enabled and two paths produce the same key.
         """
-        # Configure the file descriptor manager with the specified limit
+        upload_files = [path for path in files if not os.path.isdir(path.replace("\\", "/"))]
+        key_sources = Utils.prepare_upload_keys(
+            upload_files, workspace, base_path, base_paths, reject_duplicate_keys=reject_duplicate_keys
+        )
+
+        # Changing the shared limit can close files belonging to other uploads.
         _fd_manager.set_max_open_files(max_open_files)
 
         send_files = []
-        if workspace and "\\" in workspace:
-            workspace = workspace.replace("\\", "/")
-        if base_path and "\\" in base_path:
-            base_path = base_path.replace("\\", "/")
-        if base_paths:
-            base_paths = [bp.replace("\\", "/") if "\\" in bp else bp for bp in base_paths]
-
-        for raw_file_path in files:
-            file_path = raw_file_path.replace("\\", "/")
-
-            # Skip directories
-            if os.path.isdir(file_path):
-                continue
-
-            # Calculate the key name for the form data
-            key = file_path
-            path_stripped = False
-
-            # If base_paths is provided, try to strip one of the paths from the file path
-            if base_paths:
-                for bp in base_paths:
-                    normalized_base_path = bp.rstrip("/") + "/" if not bp.endswith("/") else bp
-                    if key.startswith(normalized_base_path):
-                        key = key[len(normalized_base_path) :]
-                        path_stripped = True
-                        break
-                    if key.startswith(bp.rstrip("/")):
-                        stripped_base = bp.rstrip("/")
-                        if key.startswith(stripped_base + "/") or key == stripped_base:
-                            key = key[len(stripped_base) :]
-                            key = key.lstrip("/")
-                            path_stripped = True
-                            break
-            elif base_path:
-                normalized_base_path = base_path.rstrip("/") + "/" if not base_path.endswith("/") else base_path
-                if key.startswith(normalized_base_path):
-                    key = key[len(normalized_base_path) :]
-                    path_stripped = True
-                elif key.startswith(base_path.rstrip("/")):
-                    stripped_base = base_path.rstrip("/")
-                    if key.startswith(stripped_base + "/") or key == stripped_base:
-                        key = key[len(stripped_base) :]
-                        key = key.lstrip("/")
-                        path_stripped = True
-
-            # If workspace is provided and no base paths matched, fall back to workspace logic
-            if not path_stripped and workspace and file_path.startswith(workspace):
-                key = file_path[len(workspace) :]
-                # Remove all leading slashes (for absolute paths)
-                while key.startswith("/"):
-                    key = key[1:]
-                path_stripped = True
-
-            # Clean up relative path prefixes, but preserve filename dots
-            while key.startswith("./"):
-                key = key[2:]
-            while key.startswith("../"):
-                key = key[3:]
-            # Remove any remaining leading slashes (for absolute paths)
-            while key.startswith("/"):
-                key = key[1:]
-
-            # Remove Windows drive letter if present (C:/...)
-            if len(key) > 2 and key[1] == ":" and (key[2] == "/" or key[2] == "\\"):
-                key = key[2:]
-                while key.startswith("/"):
-                    key = key[1:]
+        for key, source_path in key_sources:
+            file_path = source_path.replace("\\", "/")
 
             # Create lazy file loader instead of opening file immediately
             lazy_file = LazyFileLoader(file_path, key)

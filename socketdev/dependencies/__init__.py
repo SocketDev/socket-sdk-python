@@ -24,7 +24,9 @@ class Dependencies:
         base_path: str | None = None,
     ) -> dict:
         if use_lazy_loading:
-            loaded_files = Utils.load_files_for_sending_lazy(files, workspace, base_path=base_path)
+            loaded_files = Utils.load_files_for_sending_lazy(
+                files, workspace, base_path=base_path, reject_duplicate_keys=False
+            )
         else:
             loaded_files = []
             loaded_files = load_files(files, loaded_files)

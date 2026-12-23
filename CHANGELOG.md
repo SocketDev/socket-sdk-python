@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.8.1
+
+### Fixed: reject duplicate multipart upload keys
+
+- Manifest uploads and lazy full scans upload repeated source paths once.
+  Distinct paths that map to the same multipart field name raise `ValueError`
+  before sending a request. Prepared full-scan parts with duplicate field names
+  also raise `ValueError`. The error names the colliding field and both sources.
+
 ## 3.8.0
 
 ### Added
