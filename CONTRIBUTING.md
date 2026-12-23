@@ -19,6 +19,10 @@ uv run --locked hatch build
 uv run --locked python -m twine check dist/*
 ```
 
+Git hooks are shared by all worktrees of a clone. `make hooks` installs
+pre-commit in uv's persistent tool environment, outside the project
+`.venv`, and skips worktrees without `.pre-commit-config.yaml`.
+
 ## Linting and formatting
 
 Ruff checks Python source, tests, hooks, examples, and developer scripts. The

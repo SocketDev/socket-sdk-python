@@ -1,6 +1,7 @@
 import json
 import logging
 from dataclasses import asdict, dataclass
+from urllib.parse import quote
 
 log = logging.getLogger("socketdev")
 
@@ -97,8 +98,16 @@ class Repos:
         log.error(f"Error getting repositories: {response.status_code}, message: {error_message}")
         return {}
 
-    def repo(self, org_slug: str, repo_name: str, use_types: bool = False) -> dict | GetRepoResponse:
+    def repo(
+        self,
+        org_slug: str,
+        repo_name: str,
+        use_types: bool = False,
+        workspace: str | None = None,
+    ) -> dict | GetRepoResponse:
         path = f"orgs/{org_slug}/repos/{repo_name}"
+        if workspace:
+            path += f"?workspace={quote(workspace, safe='')}"
         response = self.api.do_request(path=path)
 
         if response.status_code == 200:

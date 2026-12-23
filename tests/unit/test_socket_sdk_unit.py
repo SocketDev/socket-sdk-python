@@ -39,7 +39,6 @@ class TestSocketSDKUnit(unittest.TestCase):
             "quota",
             "report",
             "repos",
-            "repositories",
             "sbom",
             "settings",
             "triage",

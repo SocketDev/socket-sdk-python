@@ -196,13 +196,13 @@ class TestNewEndpointsUnit(unittest.TestCase):
         mock_response.json.return_value = {"id": "token123", "name": "updated-token"}
         self.mock_api.do_request.return_value = mock_response
 
-        result = self.sdk.apitokens.update(org_slug="test-org", token_id="token123", name="updated-token")
+        result = self.sdk.apitokens.update(org_slug="test-org", uuid="token123", name="updated-token")
 
         self.assertEqual(result["name"], "updated-token")
         self.mock_api.do_request.assert_called_once_with(
             path="orgs/test-org/api-tokens/update",
             method="POST",
-            payload='{"token_id": "token123", "name": "updated-token"}',
+            payload='{"uuid": "token123", "name": "updated-token"}',
         )
 
     def test_analytics_deprecation_warning(self):
@@ -258,7 +258,6 @@ class TestEndpointCompatibility(unittest.TestCase):
             "quota",
             "report",
             "repos",
-            "repositories",
             "sbom",
             "settings",
             "triage",
@@ -296,7 +295,6 @@ class TestEndpointCompatibility(unittest.TestCase):
                 sdk.quota,
                 sdk.report,
                 sdk.repos,
-                sdk.repositories,
                 sdk.sbom,
                 sdk.settings,
                 sdk.triage,

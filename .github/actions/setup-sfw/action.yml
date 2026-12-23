@@ -28,6 +28,9 @@ runs:
       with:
         python-version: "3.12"
 
+    # Install every package manager before socketdev/action runs. The action
+    # shims the package managers already on PATH at setup time, and its
+    # end-of-job check fails if one later resolves outside the shim directory.
     - if: ${{ inputs.uv == 'true' }}
       name: Install uv
       shell: bash
@@ -35,7 +38,7 @@ runs:
 
     # Official Socket setup action. Wires up sfw routing correctly.
     # socket-token is ignored in firewall-free mode and empty when absent.
-    - uses: socketdev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+    - uses: socketdev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6 # v1.4.0
       with:
         mode: ${{ inputs.mode }}
         socket-token: ${{ inputs.socket-token }}
